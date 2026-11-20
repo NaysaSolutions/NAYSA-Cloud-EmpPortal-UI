@@ -28,6 +28,8 @@ export const getAccessRights = (user) => {
     canApprove: isApprover,
     canViewDtrMonitoring: isManagement,
     canViewLeaveMonitoring: isManagement,
+    canViewOvertimeMonitoring: isManagement,
+    canViewOfficialBusinessMonitoring: isManagement,
     canManageEmployeeShifts: isManagement,
     canApproveEmployeeShifts: isApprover || isManagement,
     // Role permissions are additive: a manager/supervisor who is also an

@@ -43,28 +43,32 @@ const API_ENDPOINTS = {
     cancelOvertimeApplication:  `${API_BASE_URL}/cancelOT`,
     OvertimeHistoryApplication: `${API_BASE_URL}/getOTApprInq`,
     approvedOvertimeHistory:    `${API_BASE_URL}/getOTApprHistory`,
+    getOvertimeInquiry:         `${API_BASE_URL}/getOTInquiry`,
+    getOvertimeInquiryApprover: `${API_BASE_URL}/getOTInquiryApprover`,
     overtimeApproval:           `${API_BASE_URL}/approvalOT`,
-    
-    //Leave
-     fetchLeaveApplications:    `${API_BASE_URL}/getLVAppHistory`,
-     leaveTypes:                `${API_BASE_URL}/leaveTypes`,
-     cancelLeaveApplication:    `${API_BASE_URL}/cancelLV`,
-     fetchLeaveBalance:         `${API_BASE_URL}/getLVBalance`,
-     getLeaveInquiry:           `${API_BASE_URL}/getLVInquiry`,
-     getLeaveInquiryApprover:   `${API_BASE_URL}/getLVInquiryApprover`,
-     saveLeaveApplication:      `${API_BASE_URL}/upsertLV`,
-     LeaveHistoryApplication:   `${API_BASE_URL}/getLVApprInq`,
-     approvedLeaveHistory:      `${API_BASE_URL}/getLVApprHistory`,
-     leaveApproval:             `${API_BASE_URL}/approvalLV`,
 
-     //Official Business
-     fetchOfficialBusinessApplicationsHistory:  `${API_BASE_URL}/getOBAppHistory`,
-     fetchOfficialBusinessApplications:         `${API_BASE_URL}/getOBAppInq`,
-     saveOfficialBusinessApplication:           `${API_BASE_URL}/upsertOB`,
-     cancelOfficialBusinessApplication:         `${API_BASE_URL}/cancelOB`,
-     OfficialBusinessHistoryApplication:        `${API_BASE_URL}/getOBApprInq`,
-     approvedOfficialBusinessHistory:           `${API_BASE_URL}/getOBApprHistory`,
-     officialBusinessApproval:                  `${API_BASE_URL}/approvalOB`,
+    //Leave
+    fetchLeaveApplications:    `${API_BASE_URL}/getLVAppHistory`,
+    leaveTypes:                `${API_BASE_URL}/leaveTypes`,
+    cancelLeaveApplication:    `${API_BASE_URL}/cancelLV`,
+    fetchLeaveBalance:         `${API_BASE_URL}/getLVBalance`,
+    getLeaveInquiry:           `${API_BASE_URL}/getLVInquiry`,
+    getLeaveInquiryApprover:   `${API_BASE_URL}/getLVInquiryApprover`,
+    saveLeaveApplication:      `${API_BASE_URL}/upsertLV`,
+    LeaveHistoryApplication:   `${API_BASE_URL}/getLVApprInq`,
+    approvedLeaveHistory:      `${API_BASE_URL}/getLVApprHistory`,
+    leaveApproval:             `${API_BASE_URL}/approvalLV`,
+
+    //Official Business
+    fetchOfficialBusinessApplicationsHistory:  `${API_BASE_URL}/getOBAppHistory`,
+    fetchOfficialBusinessApplications:         `${API_BASE_URL}/getOBAppInq`,
+    saveOfficialBusinessApplication:           `${API_BASE_URL}/upsertOB`,
+    cancelOfficialBusinessApplication:         `${API_BASE_URL}/cancelOB`,
+    OfficialBusinessHistoryApplication:        `${API_BASE_URL}/getOBApprInq`,
+    approvedOfficialBusinessHistory:           `${API_BASE_URL}/getOBApprHistory`,
+    getOfficialBusinessInquiry:                `${API_BASE_URL}/getOBInquiry`,
+    getOfficialBusinessInquiryApprover:        `${API_BASE_URL}/getOBInquiryApprover`,
+    officialBusinessApproval:                  `${API_BASE_URL}/approvalOB`,
 
     // Employee Shift / Shift Change
     employeeShifts:                 `${API_BASE_URL}/employeeShifts`,

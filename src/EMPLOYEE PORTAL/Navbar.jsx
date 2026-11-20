@@ -192,7 +192,15 @@ const Navbar = () => {
         { path: "/payslipviewer", label: "Payslip" },
         ...(portalAccess.overtime
           ? !canApprove
-            ? [{ path: "/overtime", label: "Overtime" }]
+            ? [
+                {
+                  label: "Overtime",
+                  children: [
+                    { path: "/overtime", label: "Overtime" },
+                    { path: "/overtimeMonitoring", label: "Overtime Monitoring" },
+                  ],
+                },
+              ]
             : [
                 {
                   label: "Overtime",
@@ -202,6 +210,7 @@ const Navbar = () => {
                       path: "/overtimeapproval",
                       label: "Overtime for Approval",
                     },
+                    ...(portalAccess.overtime ? [{ path: "/overtimeMonitoring", label: "Overtime Monitoring" }] : []),
                   ],
                 },
               ]
@@ -213,8 +222,11 @@ const Navbar = () => {
           ? !canApprove
             ? [
                 {
-                  path: "/official-business",
                   label: "Official Business",
+                  children: [
+                    { path: "/official-business", label: "Official Business" },
+                    { path: "/officialBusinessMonitoring", label: "Official Business Monitoring" },
+                  ],
                 },
               ]
             : [
@@ -229,6 +241,7 @@ const Navbar = () => {
                       path: "/OfficialBusinessApproval",
                       label: "Official Business for Approval",
                     },
+                    ...(portalAccess.officialBusiness ? [{ path: "/officialBusinessMonitoring", label: "Official Business Monitoring" }] : []),
                   ],
                 },
               ]

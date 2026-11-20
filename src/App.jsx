@@ -16,6 +16,8 @@ import TimekeepingAdjustmentReview from "./EMPLOYEE PORTAL/TimekeepingAdjustment
 import DtrApproval from "./EMPLOYEE PORTAL/DtrApproval";
 import DTRMonitoring from "./EMPLOYEE PORTAL/DTRMonitoring";
 import LeaveMonitoring from "./EMPLOYEE PORTAL/LeaveMonitoring";
+import OvertimeMonitoring from "./EMPLOYEE PORTAL/OvertimeMonitoring";
+import OfficialBusinessMonitoring from "./EMPLOYEE PORTAL/OfficialBusinessMonitoring";
 import OffsetApplication from "./EMPLOYEE PORTAL/OffsetApplication";
 import OffsetApproval from "./EMPLOYEE PORTAL/OffsetApproval";
 import PayslipViewer from "./EMPLOYEE PORTAL/PayslipViewer";
@@ -113,6 +115,8 @@ const App = () => {
             <Route path="/dtrApproval" element={<ProtectedRoute><Layout><DtrApproval /></Layout></ProtectedRoute>} />
             <Route path="/dtrMonitoring" element={<ProtectedRoute><Layout><DTRMonitoring /></Layout></ProtectedRoute>} />
             <Route path="/leaveMonitoring" element={<ProtectedRoute><Layout><LeaveMonitoring /></Layout></ProtectedRoute>} />
+            <Route path="/overtimeMonitoring" element={<ProtectedRoute><Layout><OvertimeMonitoring /></Layout></ProtectedRoute>} />
+            <Route path="/officialBusinessMonitoring" element={<ProtectedRoute><Layout><OfficialBusinessMonitoring /></Layout></ProtectedRoute>} />
             <Route path="/offsetApplication" element={<ProtectedRoute><Layout><OffsetApplication /></Layout></ProtectedRoute>} />
             <Route path="/offsetApproval" element={<RoleRoute right="canApprove"><OffsetApproval /></RoleRoute>} />
             <Route path="/payslipviewer" element={<ProtectedRoute><Layout><PayslipViewer /></Layout></ProtectedRoute>} />

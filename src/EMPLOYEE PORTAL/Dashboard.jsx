@@ -198,6 +198,7 @@ const Dashboard = () => {
   const [currentMonth, setCurrentMonth] = useState(dayjs().startOf("month"));
   const [dailyTimeRecord, setDailyTimeRecord] = useState([]);
   const [leaveCredit, setLeaveCredit] = useState([]);
+  const [leaveCreditUnit, setLeaveCreditUnit] = useState("days");
   const [loanBalance, setLoanBalance] = useState([]);
   const [leaveApplication, setLeaveApplication] = useState([]);
   const [otApplication, setOtApplication] = useState([]);
@@ -822,6 +823,14 @@ const Dashboard = () => {
       const remaining = toDashboardNumber(leave?.rembal);
       const actual = toDashboardNumber(leave?.balance);
       const available = actual > 0 ? actual : remaining > 0 ? remaining : 0;
+      // Hours are supplied directly by sproc_PHP_EmpInq_SummInfo.
+      // Do not derive them using a hard-coded 8-hour workday.
+      const creditHours = toDashboardNumber(leave?.credit_hrs);
+      const appliedHours = toDashboardNumber(leave?.applied_hrs);
+      const usedHours = toDashboardNumber(leave?.availed_hrs);
+      const remainingHours = toDashboardNumber(leave?.rembal_hrs);
+      const actualHours = toDashboardNumber(leave?.balance_hrs);
+      const availableHours = actualHours > 0 ? actualHours : remainingHours > 0 ? remainingHours : 0;
 
       return {
         description,
@@ -831,6 +840,12 @@ const Dashboard = () => {
         remaining,
         actual,
         available,
+        creditHours,
+        appliedHours,
+        usedHours,
+        remainingHours,
+        actualHours,
+        availableHours,
       };
     });
 
@@ -840,8 +855,12 @@ const Dashboard = () => {
         used: sum.used + leave.used,
         remaining: sum.remaining + leave.available,
         applied: sum.applied + leave.applied,
+        creditHours: sum.creditHours + leave.creditHours,
+        appliedHours: sum.appliedHours + leave.appliedHours,
+        usedHours: sum.usedHours + leave.usedHours,
+        remainingHours: sum.remainingHours + leave.availableHours,
       }),
-      { credit: 0, used: 0, remaining: 0, applied: 0 }
+      { credit: 0, used: 0, remaining: 0, applied: 0, creditHours: 0, appliedHours: 0, usedHours: 0, remainingHours: 0 }
     );
 
     const utilization = totals.credit > 0 ? (totals.used / totals.credit) * 100 : 0;
@@ -869,6 +888,37 @@ const Dashboard = () => {
       lowBalanceCount,
     };
   }, [leaveCredit]);
+
+  // Use the selected unit consistently across the leave chart, totals and table.
+  const leaveCreditDisplay = useMemo(() => {
+    const hours = leaveCreditUnit === "hours";
+    const rows = leaveCreditInsights.rows.map((leave) => ({
+      description: leave.description,
+      credit: hours ? leave.creditHours : leave.credit,
+      applied: hours ? leave.appliedHours : leave.applied,
+      used: hours ? leave.usedHours : leave.used,
+      remaining: hours ? leave.remainingHours : leave.remaining,
+      actual: hours ? leave.actualHours : leave.actual,
+      available: hours ? leave.availableHours : leave.available,
+    }));
+    const totals = {
+      credit: hours ? leaveCreditInsights.totals.creditHours : leaveCreditInsights.totals.credit,
+      applied: hours ? leaveCreditInsights.totals.appliedHours : leaveCreditInsights.totals.applied,
+      used: hours ? leaveCreditInsights.totals.usedHours : leaveCreditInsights.totals.used,
+      remaining: hours ? leaveCreditInsights.totals.remainingHours : leaveCreditInsights.totals.remaining,
+    };
+    const chartData = rows
+      .filter((leave) => leave.used > 0 || leave.available > 0)
+      .map((leave) => ({ name: leave.description, used: leave.used, available: leave.available }));
+    return {
+      rows,
+      totals,
+      chartData,
+      chartMaxValue: Math.max(1, ...chartData.flatMap((leave) => [leave.used, leave.available])),
+      utilization: totals.credit > 0 ? (totals.used / totals.credit) * 100 : 0,
+      unitLabel: hours ? "hrs" : "days",
+    };
+  }, [leaveCreditInsights, leaveCreditUnit]);
 
   const personalCalendarLists = useMemo(() => {
     const today = currentDate?.startOf("day");
@@ -1691,7 +1741,10 @@ const Dashboard = () => {
             <p className="mt-2 text-2xl font-extrabold tabular-nums text-violet-700">
               {formatDashboardNumber(leaveCreditInsights.totals.remaining, 1)}
             </p>
-            <p className="mt-2 text-[11px] text-slate-500">Total available leave credits.</p>
+            <p className="mt-1 text-[11px] font-semibold text-violet-600">
+              {formatDashboardNumber(leaveCreditInsights.totals.remainingHours, 1)} hrs
+            </p>
+            <p className="mt-2 text-[11px] text-slate-500">Total available leave credits (days and hours).</p>
           </div>
 
           <div className={`col-span-2 rounded-2xl border bg-white p-4 shadow-sm lg:col-span-1 ${
@@ -2019,7 +2072,22 @@ const Dashboard = () => {
               <h2 className="dashboard-text-header">Leave Credit</h2>
               <span className="dashboard-text-span">Available credits by leave type</span>
             </div>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1" role="group" aria-label="Leave credit unit">
+                {["days", "hours"].map((unit) => (
+                  <button
+                    key={unit}
+                    type="button"
+                    onClick={() => setLeaveCreditUnit(unit)}
+                    aria-pressed={leaveCreditUnit === unit}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                      leaveCreditUnit === unit ? "bg-blue-800 text-white shadow-sm" : "text-slate-600 hover:bg-white"
+                    }`}
+                  >
+                    {unit === "days" ? "Days" : "Hours"}
+                  </button>
+                ))}
+              </div>
               {/* <button
                 type="button"
                 onClick={() => setIsModalOpen(true)}
@@ -2045,18 +2113,18 @@ const Dashboard = () => {
               <div className="mb-2 flex items-center justify-between gap-3">
                 <div>
                   <p className="text-sm font-bold text-blue-900">Used vs Available</p>
-                  <p className="text-xs text-gray-500">Leave credit usage by type</p>
+                  <p className="text-xs text-gray-500">Leave credit usage by type ({leaveCreditDisplay.unitLabel})</p>
                 </div>
                 <div className="text-right">
                   <p className="text-[11px] font-semibold uppercase text-gray-500">Used Rate</p>
                   <p className="text-sm font-bold text-blue-900">
-                    {formatDashboardNumber(leaveCreditInsights.utilization, 1)}%
+                    {formatDashboardNumber(leaveCreditDisplay.utilization, 1)}%
                   </p>
                 </div>
               </div>
 
               <div className="mt-4 w-full">
-                {leaveCreditInsights.chartData.length > 0 ? (
+                {leaveCreditDisplay.chartData.length > 0 ? (
                   <div className="space-y-3">
                     <div className="flex items-center justify-end gap-4 text-[11px] font-semibold text-gray-600">
                       <span className="inline-flex items-center gap-1.5">
@@ -2069,14 +2137,14 @@ const Dashboard = () => {
                       </span>
                     </div>
 
-                    {leaveCreditInsights.chartData.map((leave) => {
+                    {leaveCreditDisplay.chartData.map((leave) => {
                       const usedWidth = `${Math.max(
                         2,
-                        (leave.used / leaveCreditInsights.chartMaxValue) * 100
+                        (leave.used / leaveCreditDisplay.chartMaxValue) * 100
                       )}%`;
                       const availableWidth = `${Math.max(
                         2,
-                        (leave.available / leaveCreditInsights.chartMaxValue) * 100
+                        (leave.available / leaveCreditDisplay.chartMaxValue) * 100
                       )}%`;
 
                       return (
@@ -2092,7 +2160,7 @@ const Dashboard = () => {
                                 <div
                                   className="h-3 rounded-full bg-yellow-600"
                                   style={{ width: usedWidth }}
-                                  title={`Used: ${formatDashboardNumber(leave.used)} day(s)`}
+                                  title={`Used: ${formatDashboardNumber(leave.used)} ${leaveCreditDisplay.unitLabel}`}
                                 />
                               </div>
                               <span className="w-12 text-right text-[10px] font-semibold text-yellow-700">
@@ -2104,7 +2172,7 @@ const Dashboard = () => {
                                 <div
                                   className="h-3 rounded-full bg-blue-800"
                                   style={{ width: availableWidth }}
-                                  title={`Available: ${formatDashboardNumber(leave.available)} day(s)`}
+                                  title={`Available: ${formatDashboardNumber(leave.available)} ${leaveCreditDisplay.unitLabel}`}
                                 />
                               </div>
                               <span className="w-12 text-right text-[10px] font-semibold text-blue-800">
@@ -2129,19 +2197,19 @@ const Dashboard = () => {
                 <div className="rounded-xl border border-blue-100 bg-blue-50 p-3">
                   <p className="text-[10px] sm:text-[11px] font-semibold uppercase text-blue-700">Total Credit</p>
                   <p className="mt-1 text-[14px] sm:text-lg font-bold text-blue-900">
-                    {formatDashboardNumber(leaveCreditInsights.totals.credit)}
+                    {formatDashboardNumber(leaveCreditDisplay.totals.credit)} <span className="text-[10px] font-semibold">{leaveCreditDisplay.unitLabel}</span>
                   </p>
                 </div>
                 <div className="rounded-xl border border-green-100 bg-green-50 p-3">
                   <p className="text-[10px] sm:text-[11px] font-semibold uppercase text-green-700">Total Available</p>
                   <p className="mt-1 text-[14px] sm:text-lg font-bold text-green-800">
-                    {formatDashboardNumber(leaveCreditInsights.totals.remaining)}
+                    {formatDashboardNumber(leaveCreditDisplay.totals.remaining)} <span className="text-[10px] font-semibold">{leaveCreditDisplay.unitLabel}</span>
                   </p>
                 </div>
                 <div className="rounded-xl border border-yellow-100 bg-yellow-50 p-3">
                   <p className="text-[10px] sm:text-[11px] font-semibold uppercase text-yellow-700">Total Used</p>
                   <p className="mt-1 text-[14px] sm:text-lg font-bold text-yellow-700">
-                    {formatDashboardNumber(leaveCreditInsights.totals.used)}
+                    {formatDashboardNumber(leaveCreditDisplay.totals.used)} <span className="text-[10px] font-semibold">{leaveCreditDisplay.unitLabel}</span>
                   </p>
                 </div>
               </div>
@@ -2154,16 +2222,16 @@ const Dashboard = () => {
                     <th className="dashboard-th cursor-pointer text-left">
                       Leave Type
                     </th>
-                    <th className="dashboard-th cursor-pointer">Credit</th>
-                    <th className="dashboard-th cursor-pointer">Applied</th>
-                    <th className="dashboard-th cursor-pointer">Used</th>
-                    <th className="dashboard-th cursor-pointer">Remaining</th>
-                    <th className="dashboard-th cursor-pointer">Actual</th>
+                    <th className="dashboard-th cursor-pointer">Credit ({leaveCreditDisplay.unitLabel})</th>
+                    <th className="dashboard-th cursor-pointer">Applied ({leaveCreditDisplay.unitLabel})</th>
+                    <th className="dashboard-th cursor-pointer">Used ({leaveCreditDisplay.unitLabel})</th>
+                    <th className="dashboard-th cursor-pointer">Remaining ({leaveCreditDisplay.unitLabel})</th>
+                    <th className="dashboard-th cursor-pointer">Actual ({leaveCreditDisplay.unitLabel})</th>
                   </tr>
                 </thead>
                 <tbody className="dashboard-tbody">
-                  {leaveCreditInsights.rows.length > 0 ? (
-                    leaveCreditInsights.rows.map((leave, index) => (
+                  {leaveCreditDisplay.rows.length > 0 ? (
+                    leaveCreditDisplay.rows.map((leave, index) => (
                       <tr key={index} className="dashboard-tbody dashboard-tr">
                         <td className="dashboard-td whitespace-nowrap">
                           {leave.description}

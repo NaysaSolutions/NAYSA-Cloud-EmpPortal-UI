@@ -329,7 +329,7 @@ export default function EmployeeAccessSettings() {
         }
         className="mt-1.5 h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-normal text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
       >
-        <option value="">All {title}s</option>
+        <option value="">All {title}</option>
         {options.map((option) => (
           <option key={option} value={option}>
             {option}
