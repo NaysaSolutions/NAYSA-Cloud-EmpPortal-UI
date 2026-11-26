@@ -398,11 +398,11 @@ const Navbar = () => {
 
               <div className="h-9 w-9 overflow-hidden rounded-full border-2 border-blue-100 bg-slate-100 shadow-sm sm:h-10 sm:w-10">
                 <img
-                  src={user?.empNo ? `/${user.empNo}.jpg` : "/Default.jpg"}
+                  src={user?.empNo ? `/images/${user.empNo}.jpg` : "/images/Default.jpg"}
                   alt="Profile"
                   onError={(e) => {
                     e.currentTarget.onerror = null;
-                    e.currentTarget.src = "/Default.jpg";
+                    e.currentTarget.src = "/images/Default.jpg";
                   }}
                   className="h-full w-full object-cover"
                 />

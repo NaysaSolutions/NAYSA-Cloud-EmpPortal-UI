@@ -98,11 +98,11 @@ if (result.success && Array.isArray(result.data) && result.data.length > 0) {
         {/* Profile Section */}
         <div className="flex flex-col items-center text-center">
           <img
-              src={user?.empNo ? `/${user.empNo}.jpg` : "/Default.jpg"}
+              src={user?.empNo ? `/images/${user.empNo}.jpg` : "/images/Default.jpg"}
               alt="Profile"
               onError={(e) => {
                 e.currentTarget.onerror = null;
-                e.currentTarget.src = "/Default.jpg";
+                e.currentTarget.src = "/images/Default.jpg";
               }}
             className="w-[100px] h-[100px] rounded-full object-cover mb-4"
             />
