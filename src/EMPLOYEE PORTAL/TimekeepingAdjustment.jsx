@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState, useRef } from "react";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import dayjs from "dayjs";
-import Swal from "sweetalert2";
+import { toast } from "sonner";
 import { useLocation } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import API_ENDPOINTS from "@/apiConfig.jsx";
@@ -202,224 +202,132 @@ const TimekeepingAdjustment = () => {
     setActualDateTime(dayjs(`${shiftDate}T${currentTime}`).format("YYYY-MM-DDTHH:mm"));
   }, [shiftDate]);
 
-  // const handleSubmit = async () => {
-  //   if (!shiftDate || !actualDateTime || !remarks.trim()) { await Swal.fire({ title: "Incomplete", text: "Please fill all fields.", icon: "warning" }); return; }
-  //   const payload = { json_data: { empNo: user.empNo, detail: [{ shiftDate: dayjs(shiftDate).format("YYYY-MM-DD"), actualDatetime: dayjs(actualDateTime).format("YYYY-MM-DDTHH:mm:ss"), dtrRemarks: remarks, dtrType }] } };
-  //   try {
-  //     const res = await fetch(API_ENDPOINTS.upsertDTR, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-  //     const ok = res.ok; let j = null; try { j = await res.json(); } catch {}
-  //     if (!ok) throw new Error(j?.message || "Request failed");
-  //     await Swal.fire({ title: "Submitted", text: "DTR adjustment submitted.", icon: "success" });
-  //     setRemarks(""); setActualDateTime(dayjs().format("YYYY-MM-DDTHH:mm")); setDtrType("timeIn"); fetchHistory();
-  //   } catch (e) { await Swal.fire({ title: "Error", text: e.message, icon: "error" }); }
-  // };
+  // Match Timekeeping.jsx: Sonner notifications use the Toaster in App.jsx.
+  const showSuccessToast = (title, description = "") =>
+    toast.success(title, { description, duration: 3000 });
 
-  
+  const showErrorToast = (title, description = "") =>
+    toast.error(title, { description, duration: 4000 });
+
+  const showWarningToast = (title, description = "") =>
+    toast.warning(title, { description, duration: 4000 });
+
+  const showConfirmToast = ({ title, description, confirmText = "Yes", cancelText = "Cancel" }) =>
+    new Promise((resolve) => {
+      let resolved = false;
+      const id = toast.warning(title, {
+        description,
+        duration: Infinity,
+        action: {
+          label: confirmText,
+          onClick: () => {
+            resolved = true;
+            toast.dismiss(id);
+            resolve(true);
+          },
+        },
+        cancel: {
+          label: cancelText,
+          onClick: () => {
+            resolved = true;
+            toast.dismiss(id);
+            resolve(false);
+          },
+        },
+        onDismiss: () => {
+          if (!resolved) resolve(false);
+        },
+      });
+    });
+
   const handleSubmit = async () => {
-  if (!shiftDate || !actualDateTime || !remarks.trim()) {
     const missing = [
       !shiftDate ? "Shift Date" : null,
-      !actualDateTime ? "Actual Datetime" : null,
+      !actualDateTime ? "Actual Date & Time" : null,
       !remarks.trim() ? "Remarks" : null,
-    ].filter(Boolean).join(", ");
+    ].filter(Boolean);
 
-    await Swal.fire({
-      icon: "warning",
-      title: "Incomplete",
-      html: `Please fill all required fields.<br><small>Missing: <b>${missing}</b></small>`
-    });
-    return;
-  }
-
-  const payload = {
-    json_data: {
-      empNo: user.empNo,
-      detail: [{
-        shiftDate: dayjs(shiftDate).format("YYYY-MM-DD"),
-        actualDatetime: dayjs(actualDateTime).format("YYYY-MM-DDTHH:mm:ss"),
-        dtrRemarks: remarks.trim(),
-        dtrType
-      }]
-    }
-  };
-
-  // Safe HTML escape
-  const escapeHTML = (str = "") =>
-    str.replace(/[&<>'"]/g, tag =>
-      ({
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        "'": "&#39;",
-        '"': "&quot;"
-      }[tag] || tag)
-    );
-
-  const display = {
-    shiftDay: dayjs(shiftDate).format("dddd"),
-    shiftDate: dayjs(shiftDate).format("MM/DD/YYYY"),
-    actualDatetime: dayjs(actualDateTime).format("MM/DD/YYYY hh:mm A"),
-    dtrTypeText: (dtrType || "")
-      .replace(/([A-Z])/g, " $1")
-      .replace(/^./, c => c.toUpperCase()),
-  };
-
-  const typeColor = (() => {
-    const t = (dtrType || "").toLowerCase();
-    if (t.includes("in")) return "#16a34a";   // green
-    if (t.includes("out")) return "#dc2626";  // red
-    return "#334155";                         // default slate
-  })();
-
-  // --- Step 1: Confirmation Swal ---
-  const confirm = await Swal.fire({
-    icon: "question",
-    title: "Confirm DTR Adjustment",
-    html: `
-      <div style="text-align:left;">
-        <table style="width:100%; font-size:14px;">
-          <tr>
-            <td><b>DTR Type:</b></td>
-            <td>
-              <span style="
-                display:inline-block; padding:2px 8px; border-radius:9999px;
-                font-size:12px; font-weight:600; color:#fff; background:${typeColor};
-              ">
-                ${display.dtrTypeText}
-              </span>
-            </td>
-          </tr>
-          <tr>
-            <td style="width:120px;"><b>Shift Day:</b></td>
-            <td>${display.shiftDay}</td>
-          </tr>
-          <tr>
-            <td><b>Shift Date:</b></td>
-            <td>${display.shiftDate}</td>
-          </tr>
-          <tr>
-            <td><b>Adjustment:</b></td>
-            <td>${display.actualDatetime}</td>
-          </tr>
-          <tr>
-            <td><b>Remarks:</b></td>
-            <td>${escapeHTML(remarks.trim())}</td>
-          </tr>
-          ${attachmentEnabled ? `<tr><td><b>Attachment:</b></td><td>${attachment ? escapeHTML(attachment.name) : "None"}</td></tr>` : ""}
-        </table>
-      </div>
-    `,
-    showCancelButton: true,
-    confirmButtonText: "Yes",
-    cancelButtonText: "Cancel",
-    confirmButtonColor: "#2563eb",
-    cancelButtonColor: "#6b7280",
-    customClass: {
-      popup: "swal-sm-popup",
-      title: "swal-sm-title",
-      confirmButton: "swal-sm-confirm",
-      cancelButton: "swal-sm-cancel",
-    },
-  });
-
-  if (!confirm.isConfirmed) return; // ❌ Stop if cancelled
-
-  // --- Step 2: Proceed with Save ---
-  try {
-    const formData = new FormData();
-    formData.append("json_data", JSON.stringify(payload.json_data));
-    if (attachmentEnabled && attachment) formData.append("attachment", attachment);
-
-    const res = await fetch(API_ENDPOINTS.upsertDTR, {
-      method: "POST",
-      headers: { Accept: "application/json" },
-      body: formData
-    });
-
-    let body;
-    try { body = await res.json(); } catch {
-      try { body = { message: await res.text() }; } catch { body = null; }
+    if (missing.length) {
+      showWarningToast("Incomplete Fields", `Please complete: ${missing.join(", ")}.`);
+      return;
     }
 
-    if (!res.ok) throw new Error(body?.message || "Request failed");
+    if (attachmentEnabled && !(attachment instanceof File)) {
+      showWarningToast(
+        "Attachment Required",
+        "Please upload a supporting attachment before submitting your DTR Adjustment."
+      );
+      document.getElementById("dtr-attachment")?.focus();
+      return;
+    }
 
-    // --- Step 3: Success Swal with Details ---
-    await Swal.fire({
-      icon: "success",
-      title: '<span style="font-size:18px; font-weight:600;">DTR Adjustment Submitted</span>',
-      html: `
-        <div style="text-align:left;">
-          <table style="width:100%; font-size:14px;">
-            <tr>
-              <td><b>DTR Type:</b></td>
-              <td>
-                <span style="
-                  display:inline-block; padding:2px 8px; border-radius:9999px;
-                  font-size:12px; font-weight:600; color:#fff; background:${typeColor};
-                ">
-                  ${display.dtrTypeText}
-                </span>
-              </td>
-            </tr>
-            <tr>
-              <td style="width:120px;"><b>Shift Day:</b></td>
-              <td>${display.shiftDay}</td>
-            </tr>
-            <tr>
-              <td><b>Shift Date:</b></td>
-              <td>${display.shiftDate}</td>
-            </tr>
-            <tr>
-              <td><b>Adjustment:</b></td>
-              <td>${display.actualDatetime}</td>
-            </tr>
-            <tr>
-              <td><b>Remarks:</b></td>
-              <td>${escapeHTML(remarks.trim())}</td>
-            </tr>
-          </table>
-        </div>
-      `,
-      confirmButtonText: "Close",
-      confirmButtonColor: "#3085d6",
-      customClass: {
-        popup: "swal-sm-popup",
-        title: "swal-sm-title",
-        confirmButton: "swal-sm-confirm",
+    const payload = {
+      json_data: {
+        empNo: user.empNo,
+        detail: [{
+          shiftDate: dayjs(shiftDate).format("YYYY-MM-DD"),
+          actualDatetime: dayjs(actualDateTime).format("YYYY-MM-DDTHH:mm:ss"),
+          dtrRemarks: remarks.trim(),
+          dtrType,
+        }],
       },
-    });
+    };
 
-    // --- Step 4: Reset and Refresh ---
-    setRemarks("");
-    setActualDateTime(dayjs().format("YYYY-MM-DDTHH:mm"));
-    setDtrType("timeIn");
-    setAttachment(null);
-    const attachmentInput = document.getElementById("dtr-attachment");
-    if (attachmentInput) attachmentInput.value = "";
-    fetchHistory();
+    const dtrTypeText = (dtrType || "")
+      .replace(/([A-Z])/g, " $1")
+      .replace(/^./, (c) => c.toUpperCase());
 
-  } catch (e) {
-    await Swal.fire({
-      icon: "error",
-      title: "Error",
-      html: `
-        <div style="text-align:left;">
-          <p style="margin:0 0 6px;">${escapeHTML(e.message || "Something went wrong.")}</p>
-          <details style="font-size:12px; opacity:.8;">
-            <summary>Request Details</summary>
-            <pre style="white-space:pre-wrap; margin-top:6px;">
-shiftDate: ${payload.json_data.detail[0].shiftDate}
-actualDatetime: ${payload.json_data.detail[0].actualDatetime}
-dtrType: ${dtrType}
-            </pre>
-          </details>
+    const confirmed = await showConfirmToast({
+      title: "Confirm DTR Adjustment",
+      description: (
+        <div className="mt-1 space-y-1 text-xs leading-snug">
+          <div><strong>Type:</strong> {dtrTypeText}</div>
+          <div><strong>Shift Date:</strong> {dayjs(shiftDate).format("MM/DD/YYYY")}</div>
+          <div><strong>Actual Date & Time:</strong> {dayjs(actualDateTime).format("MM/DD/YYYY hh:mm A")}</div>
+          <div><strong>Remarks:</strong> {remarks.trim()}</div>
+          {attachmentEnabled && attachment && <div><strong>Attachment:</strong> {attachment.name}</div>}
         </div>
-      `
+      ),
+      confirmText: "Yes, submit",
+      cancelText: "Cancel",
     });
-  }
-};
+    if (!confirmed) return;
 
+    const toastId = toast.loading("Submitting DTR Adjustment...", {
+      description: "Please keep this screen open while the request is being saved.",
+    });
 
+    try {
+      const formData = new FormData();
+      formData.append("json_data", JSON.stringify(payload.json_data));
+      if (attachmentEnabled && attachment) formData.append("attachment", attachment);
+
+      const res = await fetch(API_ENDPOINTS.upsertDTR, {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        body: formData,
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body?.message || "Request failed");
+
+      toast.dismiss(toastId);
+      showSuccessToast(
+        "DTR Adjustment Submitted",
+        `${dtrTypeText} for ${dayjs(shiftDate).format("MM/DD/YYYY")} was submitted successfully.`
+      );
+
+      setRemarks("");
+      setActualDateTime(dayjs().format("YYYY-MM-DDTHH:mm"));
+      setDtrType("timeIn");
+      setAttachment(null);
+      const attachmentInput = document.getElementById("dtr-attachment");
+      if (attachmentInput) attachmentInput.value = "";
+      fetchHistory();
+    } catch (e) {
+      toast.dismiss(toastId);
+      showErrorToast("Submission Failed", e?.message || "Something went wrong.");
+    }
+  };
 
 
   // CANCEL
@@ -434,29 +342,17 @@ dtrType: ${dtrType}
 
     const dtrStamp = getDtrStamp(row);
     if (!dtrStamp) {
-      await Swal.fire({
-        title: "Missing identifier",
-        text: "Cannot cancel: dtrStamp was not found in this row.",
-        icon: "error",
-      });
+      showErrorToast("Missing Identifier", "Cannot cancel: DTR stamp was not found in this record.");
       return;
     }
 
-    const conf = await Swal.fire({
-      title: "Cancel this application?",
-      text: "This will mark your DTR adjustment as cancelled.",
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonText: "Yes",
-      cancelButtonText: "No",
-      customClass: {
-        popup: "swal-sm-popup",
-        title: "swal-sm-title",
-        confirmButton: "swal-sm-confirm",
-        cancelButton: "swal-sm-cancel",
-      },
+    const confirmed = await showConfirmToast({
+      title: "Cancel DTR Adjustment?",
+      description: "This will mark your DTR adjustment as cancelled.",
+      confirmText: "Yes, cancel",
+      cancelText: "No, keep it",
     });
-    if (!conf.isConfirmed) return;
+    if (!confirmed) return;
 
     try {
       const res = await fetch(API_ENDPOINTS.cancelDTR, {
@@ -471,15 +367,11 @@ dtrType: ${dtrType}
         throw new Error(j?.message || "Cancel failed");
       }
 
-      await Swal.fire({
-        title: "Cancelled",
-        text: "Your DTR application was cancelled.",
-        icon: "success",
-      });
+      showSuccessToast("DTR Adjustment Cancelled", "Your DTR application was cancelled.");
       // Reuse your existing loader
       fetchHistory();
     } catch (e) {
-      await Swal.fire({ title: "Error", text: e.message, icon: "error" });
+      showErrorToast("Cancellation Failed", e?.message || "Unable to cancel the application.");
     }
   };
 
@@ -598,11 +490,18 @@ dtrType: ${dtrType}
             <textarea rows="4" className="w-full p-2 border rounded-xl resize-none" value={remarks} onChange={(e) => setRemarks(e.target.value)} />
           </div>
           {attachmentEnabled && <div>
-            <label htmlFor="dtr-attachment" className="font-semibold mb-1 block">Attachment (Optional)</label>
+            <label htmlFor="dtr-attachment" className="font-semibold mb-1 block">
+              Attachment <span className="text-red-600" aria-hidden="true">*</span>
+              <span className="sr-only"> (required)</span>
+            </label>
             <div className="flex flex-col justify-center min-h-[106px] p-3 border border-dashed border-gray-300 rounded-xl bg-gray-50">
-              <input id="dtr-attachment" type="file" onChange={(e) => setAttachment(e.target.files?.[0] || null)}
+              <input id="dtr-attachment" type="file" required={attachmentEnabled} aria-required={attachmentEnabled} onChange={(e) => setAttachment(e.target.files?.[0] || null)}
                 className="w-full text-sm text-gray-500 file:mr-3 file:rounded-xl file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:font-semibold file:text-blue-700" />
-              {attachment && <p className="mt-2 text-xs text-green-700 break-all">Selected: {attachment.name}</p>}
+              {attachment ? (
+                <p className="mt-2 text-xs text-green-700 break-all">Selected: {attachment.name}</p>
+              ) : (
+                <p className="mt-2 text-xs text-red-600">A supporting attachment is required.</p>
+              )}
             </div>
           </div>}
         </div>

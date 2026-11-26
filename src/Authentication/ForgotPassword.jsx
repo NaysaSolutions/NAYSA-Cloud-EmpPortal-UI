@@ -1,49 +1,61 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import Swal from "sweetalert2";
+import { toast } from "sonner";
 import axios from "axios";
 import API_ENDPOINTS from "@/apiConfig.jsx";
 
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
-  faEnvelope,
+  faIdBadge,
   faPaperPlane,
   faArrowLeft,
   faShieldHalved,
 } from "@fortawesome/free-solid-svg-icons";
 
 function ForgotPassword() {
-  const [email, setEmail] = useState("");
+  const [empNo, setEmpNo] = useState("");
   const [loading, setLoading] = useState(false);
   const [companyName, setCompanyName] = useState("Employee Portal");
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    const employeeNo = empNo.trim();
+    if (!employeeNo) {
+      toast.warning("Employee No. Required", {
+        description: "Please enter your employee number.",
+        duration: 4000,
+      });
+      return;
+    }
 
+    setLoading(true);
+    const loadingToast = toast.loading("Sending temporary password...", {
+      description: "Please keep this page open while your request is processed.",
+    });
     try {
       const { data } = await axios.post(API_ENDPOINTS.forgotPassword, {
-        email: email.trim(),
+        empNo: employeeNo,
       });
-
+      toast.dismiss(loadingToast);
       if (data?.status === "success") {
-        await Swal.fire({
-          title: "Temporary Password Sent",
-          text: "Please check your registered email, then enter the temporary password on the next screen.",
-          icon: "success",
-          confirmButtonText: "Continue",
+        toast.success("Temporary Password Sent", {
+          description: "Check your registered email, then enter the temporary password on the Reset Password page.",
+          duration: 6000,
         });
-        navigate(`/reset-password?email=${encodeURIComponent(email.trim())}`);
+        navigate(`/reset-password?empNo=${encodeURIComponent(employeeNo)}`);
       } else {
-        Swal.fire("Error", data?.message || "Request failed.", "error");
+        toast.error("Password Recovery Failed", {
+          description: data?.message || "Unable to send the temporary password.",
+          duration: 5000,
+        });
       }
     } catch (err) {
-      Swal.fire(
-        "Error",
-        err.response?.data?.message || "Something went wrong.",
-        "error"
-      );
+      toast.dismiss(loadingToast);
+      toast.error("Password Recovery Failed", {
+        description: err.response?.data?.message || "Something went wrong. Please try again.",
+        duration: 5000,
+      });
     } finally {
       setLoading(false);
     }
@@ -133,7 +145,7 @@ function ForgotPassword() {
           <div className="flex max-w-lg items-start gap-3 rounded-2xl border border-white/20 bg-white/10 p-4 text-white/80 backdrop-blur-sm">
             <FontAwesomeIcon icon={faShieldHalved} className="mt-0.5 text-sky-300" />
             <p className="text-xs leading-5">
-              For your security, use only the email address registered to your employee account.
+              For your security, enter your own employee number. Your temporary password will be sent only to the email registered with your employee account.
             </p>
           </div>
         </section>
@@ -178,32 +190,32 @@ function ForgotPassword() {
                   Forgot password?
                 </h2>
                 <p className="mt-1 text-xs leading-relaxed text-slate-500">
-                  Enter your registered email to request a temporary password.
+                  Enter your employee number to request a temporary password by email.
                 </p>
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
                   <label
-                    htmlFor="recovery-email"
+                    htmlFor="recovery-empno"
                     className="mb-1.5 block text-xs font-extrabold uppercase tracking-wider text-slate-700"
                   >
-                    Email Address
+                    Employee No.
                   </label>
                   <div className="relative">
                     <FontAwesomeIcon
-                      icon={faEnvelope}
+                      icon={faIdBadge}
                       className="pointer-events-none absolute left-3.5 top-1/2 z-10 -translate-y-1/2 text-sm text-slate-400"
                     />
                     <input
-                      id="recovery-email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      id="recovery-empno"
+                      type="text"
+                      value={empNo}
+                      onChange={(e) => setEmpNo(e.target.value)}
                       required
                       autoFocus
-                      autoComplete="email"
-                      placeholder="name@company.com"
+                      autoComplete="username"
+                      placeholder="Enter employee number"
                       disabled={loading}
                       className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 hover:border-slate-300 focus:border-sky-400 focus:ring-4 focus:ring-sky-400/20 disabled:cursor-not-allowed disabled:opacity-60"
                     />
@@ -212,7 +224,7 @@ function ForgotPassword() {
 
                 <button
                   type="submit"
-                  disabled={loading || !email.trim()}
+                  disabled={loading || !empNo.trim()}
                   className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-sky-700 to-blue-700 px-3 py-2.5 text-sm font-extrabold text-white shadow-md transition duration-200 hover:-translate-y-0.5 hover:from-sky-600 hover:to-blue-600 hover:shadow-lg active:translate-y-0 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0"
                 >
                   {loading ? (

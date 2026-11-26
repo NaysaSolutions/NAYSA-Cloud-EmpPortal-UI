@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import dayjs from "dayjs";
-import Swal from "sweetalert2";
+import { toast } from "sonner";
 import { FaCalendarAlt, FaEye, FaPaperclip } from "react-icons/fa";
 import { useAuth } from "./AuthContext";
 import API_ENDPOINTS from "@/apiConfig.jsx";
@@ -348,22 +348,14 @@ const fromLocalInputValue = (value) => {
   return isNaN(d2) ? null : d2;
 };
 
-  // --- updated handler ---
+  // Date/time validation uses the same Sonner notifications as Timekeeping.
 const handleDateChange = (field, value) => {
   const dateVal = fromLocalInputValue(value);
-  // allow clearing
   if (!dateVal) {
-    if (field === "start") {
-      setSelectedStartDate(null);
-      setOBHrs("0");
-      // keep end as-is, or also clear if you prefer
-    } else if (field === "end") {
-      setSelectedEndDate(null);
-      if (selectedStartDate) setOBHrs("0");
-    }
+    if (field === "start") { setSelectedStartDate(null); setOBHrs("0"); }
+    else if (field === "end") { setSelectedEndDate(null); setOBHrs("0"); }
     return;
   }
-
   if (field === "start") {
     setSelectedStartDate(dateVal);
     if (!selectedEndDate || dateVal.getTime() > selectedEndDate.getTime()) {
@@ -374,17 +366,14 @@ const handleDateChange = (field, value) => {
     }
   } else if (field === "end") {
     if (selectedStartDate && dateVal.getTime() < selectedStartDate.getTime()) {
-      Swal.fire({
-        icon: "warning",
-        title: "Invalid End Time",
-        text: "End datetime cannot be earlier than start.",
+      toast.warning("Invalid End Time", {
+        description: "End date and time cannot be earlier than the start date and time.",
+        duration: 4000,
       });
       return;
     }
     setSelectedEndDate(dateVal);
-    if (selectedStartDate) {
-      setOBHrs(String(calculateObHrs(selectedStartDate, dateVal)));
-    }
+    if (selectedStartDate) setOBHrs(String(calculateObHrs(selectedStartDate, dateVal)));
   }
 };
 
@@ -401,257 +390,227 @@ const handleShiftDateChange = (value) => {
 };
 
 
+  // Sonner helpers - consistent with Timekeeping.jsx / TimekeepingAdjustment.jsx.
+  const showSuccessToast = (title, description = "") =>
+    toast.success(title, { description, duration: 3000 });
+  const showErrorToast = (title, description = "") =>
+    toast.error(title, { description, duration: 4000 });
+  const showWarningToast = (title, description = "") =>
+    toast.warning(title, { description, duration: 4000 });
+
+  const showConfirmToast = ({ title, description, confirmText = "Yes", cancelText = "Cancel" }) =>
+    new Promise((resolve) => {
+      let resolved = false;
+      const id = toast.warning(title, {
+        description,
+        duration: Infinity,
+        action: {
+          label: confirmText,
+          onClick: () => {
+            resolved = true;
+            toast.dismiss(id);
+            resolve(true);
+          },
+        },
+        cancel: {
+          label: cancelText,
+          onClick: () => {
+            resolved = true;
+            toast.dismiss(id);
+            resolve(false);
+          },
+        },
+        onDismiss: () => {
+          if (!resolved) resolve(false);
+        },
+      });
+    });
+
   // ---------- Submit ----------
   const handleSubmit = async () => {
-  // --- Required fields ---
-  const missing = [
-    !selectedStartDate ? "OB Start" : null,
-    !selectedEndDate ? "OB End" : null,
-    !remarks.trim() ? "Remarks" : null,
-  ].filter(Boolean);
+    const missing = [
+      !applicationDate ? "Shift Date" : null,
+      !selectedStartDate ? "OB Start" : null,
+      !selectedEndDate ? "OB End" : null,
+      !remarks.trim() ? "Remarks" : null,
+    ].filter(Boolean);
 
-  if (missing.length) {
-    await Swal.fire({
-      icon: "warning",
-      title: "Incomplete Form",
-      html: `Please fill all required fields.<br><small>Missing: <b>${missing.join(", ")}</b></small>`
-    });
-    return;
-  }
+    if (missing.length) {
+      showWarningToast("Incomplete Fields", `Please complete: ${missing.join(", ")}.`);
+      return;
+    }
 
-  // --- Validate date range (by exact moment) ---
-  const start = dayjs(selectedStartDate);
-  const end   = dayjs(selectedEndDate);
-  if (!start.isValid() || !end.isValid()) {
-    await Swal.fire({ icon: "warning", title: "Invalid Date/Time", text: "Please enter valid start and end date/time." });
-    return;
-  }
-  if (end.isBefore(start)) {
-    await Swal.fire({ icon: "warning", title: "Invalid Range", text: "End time cannot be earlier than start time." });
-    return;
-  }
+    if (attachmentEnabled && !(attachment instanceof File)) {
+      showWarningToast(
+        "Attachment Required",
+        "Please upload a supporting attachment before submitting your Official Business application."
+      );
+      document.getElementById("ob-attachment")?.focus();
+      return;
+    }
 
-  // --- Hours: use entered obHrs or derive from range (2 decimals) ---
-  const derivedHours = Number((end.diff(start, "minute") / 60).toFixed(2));
-  const hoursNum = obHrs !== undefined && obHrs !== "" && !isNaN(obHrs)
-    ? Number(obHrs)
-    : derivedHours;
+    // Keep the supported server-side types and 10MB limit.
+    if (attachmentEnabled && attachment) {
+      const supported = /\.(jpg|jpeg|png|webp|pdf|doc|docx|xls|xlsx)$/i.test(attachment.name);
+      if (!supported || attachment.size > 10 * 1024 * 1024 || attachment.size === 0) {
+        showWarningToast("Invalid Attachment", "Upload a nonempty PDF, image, Word or Excel file (maximum 10 MB).");
+        return;
+      }
+    }
 
-  if (hoursNum <= 0) {
-    await Swal.fire({ icon: "warning", title: "Invalid Hours", text: "Total hours must be greater than 0." });
-    return;
-  }
+    const start = dayjs(selectedStartDate);
+    const end = dayjs(selectedEndDate);
+    if (!start.isValid() || !end.isValid()) {
+      showWarningToast("Invalid Date/Time", "Please enter valid start and end dates and times.");
+      return;
+    }
+    if (end.isBefore(start)) {
+      showWarningToast("Invalid Range", "End time cannot be earlier than start time.");
+      return;
+    }
 
-  // An employee may have both a morning and afternoon OB on one date.  Check
-  // for an existing filing only to make the employee consciously confirm it.
-  try {
-    const duplicateResponse = await fetch(API_ENDPOINTS.fetchOfficialBusinessApplicationsHistory, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        EMP_NO: user.empNo,
-        START_DATE: applicationDate,
-        END_DATE: applicationDate,
-      }),
-    });
-    const duplicateResult = await duplicateResponse.json();
-    const rawRows = duplicateResult?.data?.[0]?.result;
-    const duplicateRows = rawRows
-      ? (Array.isArray(rawRows) ? rawRows : JSON.parse(rawRows || "[]"))
-      : [];
-    const sameDateFilings = duplicateRows.filter((row) =>
-      dayjs(normalize(row).obDate).format("YYYY-MM-DD") === applicationDate
-    );
+    const derivedHours = Number((end.diff(start, "minute") / 60).toFixed(2));
+    const hoursNum = obHrs !== undefined && obHrs !== "" && !isNaN(obHrs)
+      ? Number(obHrs)
+      : derivedHours;
+    if (!Number.isFinite(hoursNum) || hoursNum <= 0) {
+      showWarningToast("Invalid Hours", "Total hours must be greater than zero.");
+      return;
+    }
 
-    if (sameDateFilings.length) {
-      const continueDuplicate = await Swal.fire({
-        icon: "warning",
-        title: "Existing Official Business Filing",
-        html: `You already have <b>${sameDateFilings.length}</b> Official Business filing(s) on <b>${dayjs(applicationDate).format("MM/DD/YYYY")}</b>.<br><br>Do you want to proceed with this additional filing?`,
-        showCancelButton: true,
-        confirmButtonText: "Proceed",
-        cancelButtonText: "Cancel",
-        confirmButtonColor: "#2563eb",
+    // Existing multiple-OB-per-day advisory, with the same Sonner confirmation style.
+    try {
+      const duplicateResponse = await fetch(API_ENDPOINTS.fetchOfficialBusinessApplicationsHistory, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          EMP_NO: user.empNo,
+          START_DATE: applicationDate,
+          END_DATE: applicationDate,
+        }),
       });
-      if (!continueDuplicate.isConfirmed) return;
-    }
-  } catch (duplicateError) {
-    // Do not block a valid filing when the advisory duplicate check is unavailable.
-    console.warn("Unable to check duplicate Official Business filings:", duplicateError);
-  }
-
-  // --- Display helpers ---
-  const escapeHTML = (str = "") =>
-    str.replace(/[&<>'"]/g, (tag) =>
-      ({ "&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;" }[tag] || tag)
-    );
-
-  const display = {
-    obDate: dayjs(applicationDate).format("MM/DD/YYYY"),
-    startDay: start.format("dddd"),
-    startStr: start.format("MM/DD/YYYY hh:mm A"),
-    endDay: end.format("dddd"),
-    endStr: end.format("MM/DD/YYYY hh:mm A"),
-    hours: hoursNum.toFixed(2),
-    remarks: remarks.trim(),
-    attachment: attachmentEnabled ? attachment?.name : null,
-  };
-
-  // --- Step 1: Confirmation before save ---
-  const confirm = await Swal.fire({
-    icon: "question",
-    title: "Confirm Official Business",
-    html: `
-      <div style="text-align:left;">
-        <table style="width:100%; font-size:14px;">
-          <tr><td style="width:160px;"><b>OB Date:</b></td><td>${display.obDate}</td></tr>
-          <tr><td><b>Start Datetime:</b></td><td>${display.startDay}, ${display.startStr}</td></tr>
-          <tr><td><b>End Datetime:</b></td><td>${display.endDay}, ${display.endStr}</td></tr>
-          <tr><td><b>Total Hours:</b></td><td>${display.hours}</td></tr>
-          <tr><td><b>Remarks:</b></td><td>${escapeHTML(display.remarks)}</td></tr>
-           ${attachmentEnabled ? `<tr><td><b>Attachment:</b></td><td>${escapeHTML(display.attachment || "None")}</td></tr>` : ""}
-        </table>
-      </div>
-    `,
-    showCancelButton: true,
-    confirmButtonText: "Yes",
-    cancelButtonText: "Cancel",
-    confirmButtonColor: "#2563eb",
-    cancelButtonColor: "#6b7280",
-    customClass: {
-      popup: "swal-sm-popup",
-      title: "swal-sm-title",
-      confirmButton: "swal-sm-confirm",
-      cancelButton: "swal-sm-cancel",
-    },
-  });
-
-  if (!confirm.isConfirmed) return;
-
-  // --- Build payload (keep your toYmdHm helper) ---
-  const payload = {
-    json_data: {
-      empNo: user.empNo,
-      detail: [{
-        obDate: applicationDate,
-        obStart: toYmdHm(selectedStartDate),
-        obEnd: toYmdHm(selectedEndDate),
-        obRemarks: display.remarks,
-        obHrs: hoursNum,
-      }],
-    },
-  };
-
-  try {
-    const formData = new FormData();
-    formData.append("json_data", JSON.stringify(payload.json_data));
-    if (attachmentEnabled && attachment) formData.append("attachment", attachment);
-    const response = await fetch(API_ENDPOINTS.saveOfficialBusinessApplication, {
-      method: "POST",
-      body: formData,
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`API Error: ${response.status} - ${errorText}`);
+      const duplicateResult = await duplicateResponse.json();
+      const rawRows = duplicateResult?.data?.[0]?.result;
+      const duplicateRows = rawRows
+        ? (Array.isArray(rawRows) ? rawRows : JSON.parse(rawRows || "[]"))
+        : [];
+      const sameDateFilings = duplicateRows.filter((row) =>
+        dayjs(normalize(row).obDate).format("YYYY-MM-DD") === applicationDate
+      );
+      if (sameDateFilings.length) {
+        const proceed = await showConfirmToast({
+          title: "Existing Official Business Filing",
+          description: `You already have ${sameDateFilings.length} OB filing(s) on ${dayjs(applicationDate).format("MM/DD/YYYY")}. Continue with an additional filing?`,
+          confirmText: "Proceed",
+          cancelText: "Cancel",
+        });
+        if (!proceed) return;
+      }
+    } catch (duplicateError) {
+      console.warn("Unable to check duplicate Official Business filings:", duplicateError);
     }
 
-    // Some endpoints may return empty body; handle safely
-    const contentLength = response.headers.get("content-length");
-    const result = contentLength && Number(contentLength) > 0
-      ? await response.json()
-      : { status: "success" };
-
-    if (result.status !== "success") {
-      throw new Error(result.message || "Failed to submit OB application.");
-    }
-
-    // --- Success Swal (compact, with details) ---
-    await Swal.fire({
-      icon: "success",
-      title: '<span style="font-size:18px; font-weight:600;">OB Application Submitted</span>',
-      html: `
-        <div style="text-align:left;">
-          <table style="width:100%; font-size:14px;">
-            <tr><td style="width:160px;"><b>OB Date:</b></td><td>${display.obDate}</td></tr>
-            <tr><td><b>Start:</b></td><td>${display.startDay}, ${display.startStr}</td></tr>
-            <tr><td><b>End:</b></td><td>${display.endDay}, ${display.endStr}</td></tr>
-            <tr><td><b>Total Hours:</b></td><td>${display.hours}</td></tr>
-            <tr><td><b>Remarks:</b></td><td>${escapeHTML(display.remarks)}</td></tr>
-             ${attachmentEnabled ? `<tr><td><b>Attachment:</b></td><td>${escapeHTML(display.attachment || "None")}</td></tr>` : ""}
-          </table>
+    const confirmed = await showConfirmToast({
+      title: "Confirm Official Business",
+      description: (
+        <div className="mt-1 space-y-1 text-xs leading-snug">
+          <div><strong>OB Date:</strong> {dayjs(applicationDate).format("MM/DD/YYYY")}</div>
+          <div><strong>Start:</strong> {start.format("MM/DD/YYYY hh:mm A")}</div>
+          <div><strong>End:</strong> {end.format("MM/DD/YYYY hh:mm A")}</div>
+          <div><strong>Total Hours:</strong> {hoursNum.toFixed(2)}</div>
+          <div><strong>Remarks:</strong> {remarks.trim()}</div>
+          {attachmentEnabled && attachment && <div className="break-all"><strong>Attachment:</strong> {attachment.name}</div>}
         </div>
-      `,
-      confirmButtonText: "Close",
-      confirmButtonColor: "#3085d6",
-      customClass: {
-        popup: "swal-sm-popup",
-        title: "swal-sm-title",
-        confirmButton: "swal-sm-confirm",
+      ),
+      confirmText: "Yes, submit",
+      cancelText: "Cancel",
+    });
+    if (!confirmed) return;
+
+    const payload = {
+      json_data: {
+        empNo: user.empNo,
+        detail: [{
+          obDate: applicationDate,
+          obStart: toYmdHm(selectedStartDate),
+          obEnd: toYmdHm(selectedEndDate),
+          obRemarks: remarks.trim(),
+          obHrs: hoursNum,
+        }],
       },
+    };
+
+    const toastId = toast.loading("Submitting Official Business...", {
+      description: "Please keep this screen open while your request is being saved.",
     });
+    try {
+      const formData = new FormData();
+      formData.append("json_data", JSON.stringify(payload.json_data));
+      if (attachmentEnabled && attachment) formData.append("attachment", attachment);
 
-    // --- Reset + refresh (keep your behavior) ---
-    const now = new Date();
-    setSelectedStartDate(now);
-    setSelectedEndDate(now);
-    setRemarks("");
-    setAttachment(null);
-    const fileInput = document.getElementById("ob-attachment");
-    if (fileInput) fileInput.value = "";
-    setOBHrs("0");
+      const response = await fetch(API_ENDPOINTS.saveOfficialBusinessApplication, {
+        method: "POST",
+        headers: { Accept: "application/json" },
+        body: formData,
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result?.status !== "success") {
+        throw new Error(result?.message || `Unable to submit Official Business (${response.status}).`);
+      }
 
-    fetchOBApplications();
-  } catch (err) {
-    console.error("Error submitting OB application:", err);
-    await Swal.fire({
-      icon: "error",
-      title: "Error!",
-      text: err.message || "Failed to submit OB application",
-    });
-  }
-};
-
+      toast.dismiss(toastId);
+      showSuccessToast(
+        "OB Application Submitted",
+        `Your Official Business application for ${dayjs(applicationDate).format("MM/DD/YYYY")} was submitted successfully.`
+      );
+      const now = new Date();
+      setSelectedStartDate(now);
+      setSelectedEndDate(now);
+      setRemarks("");
+      setAttachment(null);
+      const fileInput = document.getElementById("ob-attachment");
+      if (fileInput) fileInput.value = "";
+      setOBHrs("0");
+      fetchOBApplications();
+    } catch (err) {
+      toast.dismiss(toastId);
+      console.error("Error submitting OB application:", err);
+      showErrorToast("Submission Failed", err?.message || "Failed to submit Official Business application.");
+    }
+  };
 
   // ---------- Cancel (Pending or Approved) ----------
   const cancelOB = async (row) => {
     if (!["Pending", "Approved"].includes(row?.obStatus)) return;
-
     const obStamp = getObStamp(row);
     if (!obStamp) {
-      await Swal.fire({ title: "Missing identifier", text: "Cannot cancel: obStamp was not found in this row.", icon: "error" });
+      showErrorToast("Missing Identifier", "Cannot cancel: OB stamp was not found in this record.");
       return;
     }
 
-    const conf = await Swal.fire({
-      title: "Cancel this application?",
-      text: "This will mark your OB request as cancelled.",
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonText: "Yes",
-      cancelButtonText: "No",
-      customClass: {
-        popup: "swal-sm-popup",
-        title: "swal-sm-title",
-        confirmButton: "swal-sm-confirm",
-        cancelButton: "swal-sm-cancel",
-      },
+    const confirmed = await showConfirmToast({
+      title: "Cancel Official Business?",
+      description: "This will mark your OB request as cancelled.",
+      confirmText: "Yes, cancel",
+      cancelText: "No, keep it",
     });
-    if (!conf.isConfirmed) return;
+    if (!confirmed) return;
 
+    const toastId = toast.loading("Cancelling Official Business...");
     try {
       const res = await fetch(API_ENDPOINTS.cancelOfficialBusinessApplication, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({ json_data: { empNo: user.empNo, obStamp } }),
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok || j?.status !== "success") throw new Error(j?.message || "Cancel failed");
-
-      await Swal.fire({ title: "Cancelled", text: "Your OB application was cancelled.", icon: "success" });
+      toast.dismiss(toastId);
+      showSuccessToast("Official Business Cancelled", "Your OB application was cancelled.");
       fetchOBApplications();
     } catch (e) {
-      await Swal.fire({ title: "Error", text: e.message, icon: "error" });
+      toast.dismiss(toastId);
+      showErrorToast("Cancellation Failed", e?.message || "Unable to cancel OB application.");
     }
   };
 
@@ -741,17 +700,18 @@ const handleShiftDateChange = (value) => {
 
             {attachmentEnabled && (
               <div className="min-w-0">
-                <label htmlFor="ob-attachment" className="mb-1 block font-semibold">Attachment (Optional)</label>
+                <label htmlFor="ob-attachment" className="mb-1 block font-semibold">Attachment <span className="text-red-600" aria-hidden="true">*</span></label>
                 <div className="flex min-h-[106px] flex-col justify-center rounded-xl border border-dashed border-gray-300 bg-gray-50 p-3">
                   <input
                     id="ob-attachment"
                     type="file"
                     accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx,.xls,.xlsx"
                     className="w-full text-sm text-gray-500 file:mr-3 file:rounded-xl file:border-0 file:bg-blue-50 file:px-3 file:py-2 file:font-semibold file:text-blue-700 hover:file:bg-blue-100"
+                    required={attachmentEnabled}
                     onChange={(e) => setAttachment(e.target.files?.[0] || null)}
                   />
                   {attachment && <p className="mt-2 break-all text-xs text-green-700">Selected: {attachment.name}</p>}
-                  <p className="mt-1 text-xs text-slate-500">PDF, images, Word, and Excel; maximum 10 MB.</p>
+                  <p className="mt-1 text-xs text-slate-500">PDF, images, Word, and Excel; maximum 10 MB. <span className="font-semibold text-red-600">Attachment is required.</span></p>
                 </div>
               </div>
             )}
